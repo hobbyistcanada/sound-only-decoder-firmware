@@ -44,18 +44,39 @@ artifact of the newest [Actions](../../actions) run):
 
 Both firmware files are complete images: they are written at address **0x0**.
 
-### Easiest: in the browser (Chrome or Edge)
+### Easiest: in the browser (Chrome or Edge), step by step
 
-1. Connect the decoder's USB pads (D+, D-, 5 V, GND) or the dev board to the computer.
-2. Open **https://espressif.github.io/esptool-js/**.
-3. Baud rate 921600, click **Connect**, pick the port called *USB JTAG/serial debug unit*.
-4. Under *Flash Address* enter `0x0`, choose the `.bin` file, click **Program**.
-5. When it says done, unplug and plug back in (or press reset).
+**Which file?**
 
-The ESP32-C3's native USB switches itself into download mode, so normally no
-button is needed. A brand new chip is already in download mode. If the port
-doesn't show up or connecting fails, hold the **BOOT** pad (TP11) to GND
-while you plug in USB, then try again.
+| You are flashing | Download this file | Then |
+|---|---|---|
+| **Breadboard**: ESP32-C3 dev board + MAX98357A, no W25Q128 chip | `devboard-firmware-with-emd-sounds.bin` | Nothing else. The EMD sounds are already inside. |
+| **Breadboard with a W25Q128 module** wired to GPIO0/1/4/5 | `dcc-sound-decoder-firmware.bin` | Load `emd-diesel-pcm.bin` with the uploader page (step 2). |
+| **The decoder board** | `dcc-sound-decoder-firmware.bin` | Load `emd-diesel-pcm.bin` with the uploader page (step 2). |
+
+**A. Download**
+
+1. Open the [latest release](../../releases/latest) (sign in to GitHub first, the repo is private).
+2. Scroll down to **Assets** and click the file name from the table above. It saves to your Downloads folder.
+   Also download `sound-uploader.html` and `emd-diesel-pcm.bin` if you need step 2.
+
+**B. Flash**
+
+1. Plug the dev board into the computer with a USB **data** cable (for the decoder board: wire its USB pads D+, D-, 5 V, GND to a USB cable).
+2. In Chrome or Edge open **https://espressif.github.io/esptool-js/**.
+3. Under *Program*, set **Baudrate** to `921600` and click **Connect**.
+4. A list of ports pops up. Pick the one called **USB JTAG/serial debug unit** (on Windows it shows a COM number, e.g. COM5) and click **Connect**. The log shows `Chip is ESP32-C3`.
+   - Port not in the list, or connecting fails? Unplug, **hold the BOOT button** (on the decoder board: short the BOOT pad TP11 to GND), plug back in, release BOOT, and click Connect again.
+5. In the **Flash Address** box replace the default `0x1000` with **`0x0`** (zero x zero). This matters: the file is a full image that starts at address 0.
+6. Click **Choose File** next to it and select the `.bin` you downloaded.
+7. Click **Program**. The progress goes to 100 % and the log ends with *Leaving...* (about 10 s for the firmware, about 40 s for the dev board file with sounds).
+8. Click **Disconnect**, then unplug and plug the board back in (or press its RESET / EN button).
+
+**C. Check it**
+
+Open `sound-uploader.html`, click **Connect**, pick the same port. The console prints the decoder status.
+On the dev board file it says `pack: ok 'EMD diesel', 21 sounds`. Type `f 8` and press Enter: the engine starts up.
+Type `s 60` to throttle up, `f 2` for the horn, `f 8` again to shut down.
 
 ### Other ways
 
