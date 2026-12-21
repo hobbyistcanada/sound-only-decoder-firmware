@@ -28,9 +28,9 @@ static inline int16_t adpcmDecode(uint8_t nib, int32_t& pred, int8_t& idx) {
   return int16_t(pred);
 }
 
-// --------------------------------------------------------------------- Stream
+// --------------------------------------------------------------------- SoundStream
 
-void Stream::start(const PackEntry* e, Storage* st, bool loop, uint32_t outRate) {
+void SoundStream::start(const PackEntry* e, Storage* st, bool loop, uint32_t outRate) {
   e_ = e;
   st_ = st;
   loop_ = loop;
@@ -43,7 +43,7 @@ void Stream::start(const PackEntry* e, Storage* st, bool loop, uint32_t outRate)
   s1_ = next();
 }
 
-void Stream::rewind() {
+void SoundStream::rewind() {
   srcPos_ = 0;
   readAddr_ = e_->offset;
   bytesLeft_ = e_->format == kFmtPcm16 ? e_->samples * 2 : (e_->samples + 1) / 2;
@@ -53,9 +53,9 @@ void Stream::rewind() {
   highNibble_ = false;
 }
 
-void Stream::setRate(uint32_t rateQ16) { step_ = uint32_t((uint64_t(base_) * rateQ16) >> 16); }
+void SoundStream::setRate(uint32_t rateQ16) { step_ = uint32_t((uint64_t(base_) * rateQ16) >> 16); }
 
-bool Stream::fill() {
+bool SoundStream::fill() {
   if (rawPos_ < rawLen_) return true;
   if (bytesLeft_ == 0) return false;
   uint32_t n = bytesLeft_ < sizeof(raw_) ? bytesLeft_ : sizeof(raw_);
@@ -67,7 +67,7 @@ bool Stream::fill() {
   return true;
 }
 
-int16_t Stream::next() {
+int16_t SoundStream::next() {
   if (srcPos_ >= e_->samples) {
     if (!loop_) {
       if (tail_ < 255) tail_++;
@@ -92,7 +92,7 @@ int16_t Stream::next() {
   return adpcmDecode(curByte_ >> 4, pred_, idx_);
 }
 
-void Stream::render(int16_t* out, int n) {
+void SoundStream::render(int16_t* out, int n) {
   if (!e_) {
     for (int i = 0; i < n; i++) out[i] = 0;
     return;
@@ -114,7 +114,7 @@ void Stream::render(int16_t* out, int n) {
   }
 }
 
-uint32_t Stream::remainingOut() const {
+uint32_t SoundStream::remainingOut() const {
   if (!e_ || loop_) return 0;
   const uint32_t left = e_->samples > srcPos_ ? e_->samples - srcPos_ : 0;
   if (step_ == 0) return 0;

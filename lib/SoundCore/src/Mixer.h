@@ -1,6 +1,6 @@
 // Integer-only audio mixer (the ESP32-C3 has no FPU).
 //
-//  Stream: plays one pack entry (PCM16 or IMA ADPCM) with variable rate and
+//  SoundStream: plays one pack entry (PCM16 or IMA ADPCM) with variable rate and
 //          linear interpolation, optional looping, read in small chunks.
 //  Voice:  two streams so a new sound can crossfade over the old one, with
 //          gain ramps and pitch (rate) ramps; used for the rpm glide between
@@ -14,7 +14,7 @@
 
 constexpr uint32_t kRateOne = 65536;  // 16.16 fixed point
 
-class Stream {
+class SoundStream {
  public:
   void start(const PackEntry* e, Storage* st, bool loop, uint32_t outRate);
   void stop() { e_ = nullptr; }
@@ -70,7 +70,7 @@ class Voice {
 
  private:
   struct Slot {
-    Stream s;
+    SoundStream s;
     int32_t gain = 0, gainTarget = 0, gainInc = 0;
     uint32_t gainLeft = 0;
     uint32_t rate = kRateOne, rateTarget = kRateOne;
