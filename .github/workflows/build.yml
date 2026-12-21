@@ -62,8 +62,23 @@ jobs:
         with:
           name: firmware
           path: dist/*
+      # Every push to main publishes (or refreshes) the release named after
+      # FW_VERSION in platformio.ini. Bump the version there for a new release.
+      - name: Read version
+        id: ver
+        run: echo "v=$(grep -oP 'FW_VERSION=\\"\K[0-9.]+' platformio.ini)" >> "$GITHUB_OUTPUT"
       - name: Release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: v${{ steps.ver.outputs.v }}
+          name: Firmware v${{ steps.ver.outputs.v }}
+          target_commitish: ${{ github.sha }}
+          make_latest: true
+          body: |
+            Ready-to-flash files for the HO DCC sound decoder (ESP32-C3). See the README for step-by-step flashing.
+            - dcc-sound-decoder-firmware.bin: decoder board, flash at 0x0, then load sounds with sound-uploader.html
+            - devboard-firmware-with-emd-sounds.bin: ESP32-C3 dev board without W25Q128, firmware + EMD sounds, flash at 0x0
+            - emd-diesel-pcm.bin / emd-diesel-adpcm.bin: sound packs for the uploader page
+            - sound-uploader.html: open in Chrome or Edge to load sounds over USB
           files: dist/*
