@@ -1,0 +1,6 @@
+.pio/
+.vscode/
+test/host/build/
+dist/
+__pycache__/
+*.pyc

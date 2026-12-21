@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>DCC Sound Decoder - Sound Uploader</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --bg:#f6f5f2; --card:#fff; --ink:#1d1d1f; --mute:#6b6b70; --line:#e2e0da; --acc:#b3261e; --ok:#1e7a3a; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); }
+  main { max-width:760px; margin:0 auto; padding:28px 18px 60px; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  p.sub { margin:0 0 22px; color:var(--mute); }
+  section { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:18px; margin-bottom:16px; }
+  h2 { font-size:16px; margin:0 0 10px; }
+  .step { display:inline-block; width:22px; height:22px; border-radius:50%; background:var(--ink); color:#fff; text-align:center; font-size:13px; line-height:22px; margin-right:8px; }
+  button { font:inherit; padding:8px 14px; border-radius:7px; border:1px solid var(--ink); background:var(--ink); color:#fff; cursor:pointer; }
+  button.secondary { background:#fff; color:var(--ink); }
+  button:disabled { opacity:.4; cursor:default; }
+  label { margin-right:14px; }
+  .row { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin:8px 0; }
+  .note { color:var(--mute); font-size:13px; }
+  progress { width:100%; height:14px; }
+  pre { background:#111; color:#d8d8d8; padding:10px; border-radius:7px; height:220px; overflow:auto; font:12px/1.45 ui-monospace, Consolas, monospace; margin:8px 0 0; white-space:pre-wrap; }
+  input[type=text] { font:inherit; padding:7px 9px; border:1px solid var(--line); border-radius:7px; flex:1; min-width:180px; }
+  .ok { color:var(--ok); font-weight:600; }
+  .err { color:var(--acc); font-weight:600; }
+  table { border-collapse:collapse; width:100%; font-size:13px; margin-top:8px; }
+  td { padding:3px 6px; border-top:1px solid var(--line); }
+</style>
+</head>
+<body>
+<main>
+  <h1>DCC Sound Decoder: Sound Uploader</h1>
+  <p class="sub">Loads a sound set onto the decoder over USB. Works in Chrome or Edge on a computer (it uses Web Serial). Open this file straight from your disk, nothing is sent anywhere.</p>
+
+  <section>
+    <h2><span class="step">1</span>Pick the sounds</h2>
+    <div class="row">
+      <button class="secondary" id="pickFolder">Choose a folder of WAV files</button>
+      <span class="note">or</span>
+      <button class="secondary" id="pickPack">Choose a ready pack (.bin)</button>
+    </div>
+    <div class="row" id="fmtRow">
+      <span>Format:</span>
+      <label><input type="radio" name="fmt" value="pcm16" checked> Full quality (decoder board, W25Q128)</label>
+      <label><input type="radio" name="fmt" value="adpcm"> Compressed 4:1 (dev board without W25Q128)</label>
+    </div>
+    <div class="note">Folder: mono or stereo 16-bit WAVs named like idle_loop.wav, notch1_loop.wav ... notch8_loop.wav, startup.wav, shutdown.wav, horn_start/horn_loop/horn_end.wav, horn_short.wav, bell_loop.wav, air_release.wav, coupler.wav, brake_squeal_loop.wav, plus an optional pack.json.</div>
+    <div id="packInfo"></div>
+    <input type="file" id="folderInput" webkitdirectory multiple hidden>
+    <input type="file" id="packInput" accept=".bin" hidden>
+  </section>
+
+  <section>
+    <h2><span class="step">2</span>Connect the decoder</h2>
+    <div class="row">
+      <button id="connect">Connect</button>
+      <span id="connState" class="note">Plug the decoder (or dev board) into USB, then click Connect and pick its port.</span>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="step">3</span>Upload</h2>
+    <div class="row"><button id="upload" disabled>Upload sounds</button><span id="upState" class="note"></span></div>
+    <progress id="prog" max="100" value="0"></progress>
+  </section>
+
+  <section>
+    <h2>Console</h2>
+    <div class="note">Try: <code>status</code>, <code>f 8</code> (engine start/stop), <code>s 60</code> (speed), <code>f 2</code> (horn), <code>list</code>, <code>help</code>.</div>
+    <div class="row"><input type="text" id="cmd" placeholder="command" disabled><button class="secondary" id="send" disabled>Send</button></div>
+    <pre id="log"></pre>
+  </section>
+</main>
+
+<script>
+"use strict";
+// ---------------------------------------------------------------- helpers
+const $ = (id) => document.getElementById(id);
+const logEl = $("log");
+function log(text) {
+  logEl.textContent += text + "\n";
+  if (logEl.textContent.length > 60000) logEl.textContent = logEl.textContent.slice(-40000);
+  logEl.scrollTop = logEl.scrollHeight;
+}
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1;
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+function crc32(bytes) {
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+
+// ------------------------------------------------------------ WAV + ADPCM
+function readWav(buf, name) {
+  const dv = new DataView(buf);
+  const tag = (o) => String.fromCharCode(dv.getUint8(o), dv.getUint8(o + 1), dv.getUint8(o + 2), dv.getUint8(o + 3));
+  if (tag(0) !== "RIFF" || tag(8) !== "WAVE") throw new Error(name + ": not a WAV file");
+  let o = 12, ch = 0, bits = 0, rate = 0, data = null;
+  while (o + 8 <= buf.byteLength) {
+    const id = tag(o), size = dv.getUint32(o + 4, true);
+    if (id === "fmt ") {
+      const fmt = dv.getUint16(o + 8, true);
+      ch = dv.getUint16(o + 10, true); rate = dv.getUint32(o + 12, true); bits = dv.getUint16(o + 22, true);
+      if (fmt !== 1 && fmt !== 0xFFFE) throw new Error(name + ": must be uncompressed PCM");
+    } else if (id === "data") {
+      data = [o + 8, Math.min(size, buf.byteLength - o - 8)];
+    }
+    o += 8 + size + (size & 1);
+  }
+  if (!data || bits !== 16) throw new Error(name + ": need 16-bit PCM (got " + bits + "-bit)");
+  const frames = Math.floor(data[1] / (2 * ch));
+  const out = new Int16Array(frames);
+  for (let i = 0; i < frames; i++) {
+    let s = 0;
+    for (let c = 0; c < ch; c++) s += dv.getInt16(data[0] + 2 * (i * ch + c), true);
+    out[i] = Math.round(s / ch);
+  }
+  return { samples: out, rate };
+}
+const STEP = [7,8,9,10,11,12,13,14,16,17,19,21,23,25,28,31,34,37,41,45,50,55,60,66,73,80,88,97,107,118,130,143,157,173,190,209,230,253,279,307,337,371,408,449,494,544,598,658,724,796,876,963,1060,1166,1282,1411,1552,1707,1878,2066,2272,2499,2749,3024,3327,3660,4026,4428,4871,5358,5894,6484,7132,7845,8630,9493,10442,11487,12635,13899,15289,16818,18500,20350,22385,24623,27086,29794,32767];
+const IDX = [-1,-1,-1,-1,2,4,6,8,-1,-1,-1,-1,2,4,6,8];
+function adpcmEncode(samples, pred, idx, count) {
+  const n = count === undefined ? samples.length : count;
+  const out = new Uint8Array((n + 1) >> 1);
+  for (let i = 0; i < n; i++) {
+    let step = STEP[idx], diff = samples[i] - pred, nib = 0;
+    if (diff < 0) { nib = 8; diff = -diff; }
+    let vd = step >> 3;
+    if (diff >= step) { nib |= 4; diff -= step; vd += step; }
+    step >>= 1;
+    if (diff >= step) { nib |= 2; diff -= step; vd += step; }
+    step >>= 1;
+    if (diff >= step) { nib |= 1; vd += step; }
+    pred = nib & 8 ? pred - vd : pred + vd;
+    pred = Math.max(-32768, Math.min(32767, pred));
+    idx = Math.max(0, Math.min(88, idx + IDX[nib]));
+    if (i & 1) out[i >> 1] |= nib << 4; else out[i >> 1] = nib;
+  }
+  return { data: out, pred, idx };
+}
+
+// ------------------------------------------------- pack (same as soundpack.py)
+async function buildPack(files, fmt) {
+  const wavs = files.filter(f => /\.wav$/i.test(f.name) && !f.name.startsWith("_")).sort((a, b) => a.name < b.name ? -1 : 1);
+  if (!wavs.length) throw new Error("no .wav files in that folder");
+  if (wavs.length > 64) throw new Error("at most 64 sounds per pack");
+  let manifest = {};
+  const mf = files.find(f => f.name.toLowerCase() === "pack.json");
+  if (mf) manifest = JSON.parse(await mf.text());
+  const rpm = manifest.rpm || [0,0,0,0,0,0,0,0,0];
+  if (rpm.length !== 9) throw new Error("pack.json: rpm needs 9 values");
+  const cvs = Object.entries(manifest.cv || {}).map(([k, v]) => [parseInt(k), parseInt(v)]).sort((a, b) => a[0] - b[0]);
+  if (cvs.length > 16) throw new Error("pack.json: at most 16 cv entries");
+  const dirSize = 128 + 40 * wavs.length;
+  let offset = (dirSize + 3) & ~3;
+  const entries = [], blobs = [], rows = [];
+  for (const f of wavs) {
+    const key = f.name.replace(/\.wav$/i, "");
+    if (key.length > 23) throw new Error(f.name + ": name longer than 23 characters");
+    const { samples, rate } = readWav(await f.arrayBuffer(), f.name);
+    let data, code, pred0 = 0, idx0 = 0;
+    if (fmt === "adpcm") {
+      idx0 = adpcmEncode(samples, samples[0], 0, Math.min(samples.length, 4096)).idx;
+      pred0 = samples[0];
+      data = adpcmEncode(samples, pred0, idx0).data; code = 2;
+    } else {
+      data = new Uint8Array(samples.buffer.slice(0)); code = 1;
+    }
+    const e = new DataView(new ArrayBuffer(40));
+    for (let i = 0; i < key.length; i++) e.setUint8(i, key.charCodeAt(i));
+    e.setUint8(24, code); e.setUint8(25, idx0); e.setUint16(26, rate, true);
+    e.setUint32(28, offset, true); e.setUint32(32, samples.length, true); e.setInt16(36, pred0, true);
+    entries.push(new Uint8Array(e.buffer));
+    const padded = new Uint8Array(data.length + ((4 - data.length % 4) % 4));
+    padded.set(data);
+    blobs.push(padded);
+    offset += padded.length;
+    rows.push([key, (samples.length / rate).toFixed(2) + " s", rate + " Hz"]);
+  }
+  const total = offset;
+  const img = new Uint8Array(total);
+  let p = 128;
+  for (const e of entries) { img.set(e, p); p += 40; }
+  p = (dirSize + 3) & ~3;
+  for (const b of blobs) { img.set(b, p); p += b.length; }
+  const crc = crc32(img.subarray(128));
+  const h = new DataView(img.buffer, 0, 128);
+  "DCCSND1".split("").forEach((c, i) => h.setUint8(i, c.charCodeAt(0)));
+  h.setUint16(8, 1, true); h.setUint16(10, wavs.length, true);
+  h.setUint32(12, total, true); h.setUint32(16, crc, true);
+  const name = (manifest.name || (files[0].webkitRelativePath || "").split("/")[0] || "sounds").slice(0, 23);
+  for (let i = 0; i < name.length; i++) h.setUint8(20 + i, name.charCodeAt(i) & 0x7F);
+  rpm.forEach((r, i) => h.setUint16(44 + 2 * i, r, true));
+  h.setUint8(62, cvs.length);
+  cvs.forEach(([cv, v], i) => { h.setUint16(64 + 4 * i, cv, true); h.setUint8(66 + 4 * i, v); });
+  return { img, name, rows };
+}
+
+function showPack(img, name, rows) {
+  const box = $("packInfo");
+  box.textContent = "";
+  const p = document.createElement("p");
+  p.className = "ok";
+  p.textContent = `Ready: "${name}", ${rows.length} sounds, ${(img.length / 1048576).toFixed(2)} MB`;
+  box.appendChild(p);
+  const t = document.createElement("table");
+  for (const r of rows) {
+    const tr = document.createElement("tr");
+    for (const c of r) { const td = document.createElement("td"); td.textContent = c; tr.appendChild(td); }
+    t.appendChild(tr);
+  }
+  box.appendChild(t);
+}
+
+function parsePackFile(buf) {
+  const img = new Uint8Array(buf);
+  const h = new DataView(buf);
+  const magic = String.fromCharCode(...img.subarray(0, 7));
+  if (magic !== "DCCSND1") throw new Error("not a sound pack file");
+  const count = h.getUint16(10, true), total = h.getUint32(12, true);
+  if (crc32(img.subarray(128, total)) !== h.getUint32(16, true)) throw new Error("pack file is damaged (checksum)");
+  let name = ""; for (let i = 20; i < 44 && img[i]; i++) name += String.fromCharCode(img[i]);
+  const rows = [];
+  for (let i = 0; i < count; i++) {
+    const o = 128 + 40 * i; let n = "";
+    for (let k = 0; k < 24 && img[o + k]; k++) n += String.fromCharCode(img[o + k]);
+    const rate = h.getUint16(o + 26, true), samples = h.getUint32(o + 32, true);
+    rows.push([n, (samples / rate).toFixed(2) + " s", img[o + 24] === 1 ? "full quality" : "compressed"]);
+  }
+  return { img: img.subarray(0, total), name, rows };
+}
+
+let pack = null, folderFiles = null;
+async function rebuild() {
+  if (!folderFiles) return;
+  try {
+    const fmt = document.querySelector("input[name=fmt]:checked").value;
+    $("packInfo").textContent = "Building...";
+    const r = await buildPack(folderFiles, fmt);
+    pack = r.img; showPack(r.img, r.name, r.rows);
+  } catch (e) { pack = null; $("packInfo").textContent = "Error: " + e.message; }
+  updateButtons();
+}
+$("pickFolder").addEventListener("click", () => $("folderInput").click());
+$("pickPack").addEventListener("click", () => $("packInput").click());
+$("folderInput").addEventListener("change", (ev) => { folderFiles = Array.from(ev.target.files); rebuild(); });
+document.querySelectorAll("input[name=fmt]").forEach(r => r.addEventListener("change", rebuild));
+$("packInput").addEventListener("change", async (ev) => {
+  folderFiles = null;
+  try { const r = parsePackFile(await ev.target.files[0].arrayBuffer()); pack = r.img; showPack(r.img, r.name, r.rows); }
+  catch (e) { pack = null; $("packInfo").textContent = "Error: " + e.message; }
+  updateButtons();
+});
+
+// ------------------------------------------------------------- Web Serial
+let port = null, writer = null, lines = [], waiters = [], busy = false;
+function updateButtons() {
+  $("upload").disabled = !(port && pack) || busy;
+  $("cmd").disabled = $("send").disabled = !port || busy;
+}
+function onLine(line) {
+  if (waiters.length && waiters[0].test(line)) { const w = waiters.shift(); w.resolve(line); return; }
+  if (!busy || !/^OK \d+/.test(line)) log(line);
+}
+function waitLine(prefix, ms) {
+  return new Promise((resolve, reject) => {
+    const w = {
+      test: (l) => l.startsWith(prefix) || l.startsWith("ERR"),
+      resolve: (l) => { clearTimeout(t); l.startsWith("ERR") ? reject(new Error(l)) : resolve(l); },
+    };
+    const t = setTimeout(() => { waiters.splice(waiters.indexOf(w), 1); reject(new Error("no answer from the decoder (" + prefix + ")")); }, ms);
+    waiters.push(w);
+  });
+}
+async function readLoop() {
+  const dec = new TextDecoder();
+  let buf = "";
+  while (port && port.readable) {
+    const reader = port.readable.getReader();
+    try {
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        let i;
+        while ((i = buf.indexOf("\n")) >= 0) { onLine(buf.slice(0, i).replace(/\r$/, "")); buf = buf.slice(i + 1); }
+      }
+    } catch (e) { log("serial: " + e.message); break; }
+    finally { reader.releaseLock(); }
+  }
+}
+$("connect").addEventListener("click", async () => {
+  if (!("serial" in navigator)) { $("connState").textContent = "This browser has no Web Serial. Use Chrome or Edge on a computer."; return; }
+  try {
+    port = await navigator.serial.requestPort();
+    await port.open({ baudRate: 115200, bufferSize: 8192 });
+    await port.setSignals({ dataTerminalReady: false, requestToSend: false });  // don't reset the ESP32-C3
+    writer = port.writable.getWriter();
+    $("connState").textContent = "Connected."; $("connState").className = "ok";
+    readLoop();
+    updateButtons();
+    await send("status");
+  } catch (e) { $("connState").textContent = "Could not connect: " + e.message; port = null; }
+});
+async function send(text) { await writer.write(new TextEncoder().encode(text + "\n")); }
+$("send").addEventListener("click", async () => { const c = $("cmd").value.trim(); if (c) { log("> " + c); await send(c); $("cmd").value = ""; } });
+$("cmd").addEventListener("keydown", (e) => { if (e.key === "Enter") $("send").click(); });
+
+$("upload").addEventListener("click", async () => {
+  busy = true; updateButtons();
+  const st = $("upState"); st.className = "note";
+  try {
+    const crc = crc32(pack).toString(16).padStart(8, "0");
+    st.textContent = "Starting...";
+    await send(`sndupload ${pack.length} ${crc}`);
+    const ready = await waitLine("READY", 10000);
+    const chunk = parseInt(ready.split(" ")[1]) || 1024;
+    const t0 = performance.now();
+    for (let sent = 0; sent < pack.length;) {
+      const part = pack.subarray(sent, sent + chunk);
+      const ack = waitLine("OK", 15000);
+      await writer.write(part);
+      await ack;
+      sent += part.length;
+      $("prog").value = (100 * sent) / pack.length;
+      const kbs = sent / 1024 / ((performance.now() - t0) / 1000);
+      st.textContent = `${Math.round((100 * sent) / pack.length)}%  (${kbs.toFixed(0)} KB/s)`;
+    }
+    st.textContent = "Checking...";
+    const done = await waitLine("DONE", 120000);
+    st.textContent = "Done, sounds loaded. " + done; st.className = "ok";
+  } catch (e) { st.textContent = "Failed: " + e.message; st.className = "err"; }
+  busy = false; updateButtons();
+});
+</script>
+</body>
+</html>
