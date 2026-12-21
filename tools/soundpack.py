@@ -187,7 +187,11 @@ def upload(path, port, chunk=1024):
     port = port or find_port()
     crc = zlib.crc32(data) & 0xFFFFFFFF
     print(f"uploading {len(data)} bytes to {port}")
-    with serial.Serial(port, 115200, timeout=10) as s:
+    s = serial.Serial()
+    s.port, s.baudrate, s.timeout = port, 115200, 10
+    s.dtr = s.rts = False  # don't reset the ESP32-C3 through its USB serial
+    s.open()
+    with s:
         time.sleep(0.3)
         s.reset_input_buffer()
         s.write(f"\nsndupload {len(data)} {crc:08x}\n".encode())
