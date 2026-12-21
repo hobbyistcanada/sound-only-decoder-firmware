@@ -41,11 +41,7 @@
       <span class="note">or</span>
       <button class="secondary" id="pickPack">Choose a ready pack (.bin)</button>
     </div>
-    <div class="row" id="fmtRow">
-      <span>Format:</span>
-      <label><input type="radio" name="fmt" value="pcm16" checked> Full quality (decoder board, W25Q128)</label>
-      <label><input type="radio" name="fmt" value="adpcm"> Compressed 4:1 (dev board without W25Q128)</label>
-    </div>
+    <input type="radio" name="fmt" value="pcm16" checked hidden>
     <div class="note">Folder: mono or stereo 16-bit WAVs named like idle_loop.wav, notch1_loop.wav ... notch8_loop.wav, startup.wav, shutdown.wav, horn_start/horn_loop/horn_end.wav, horn_short.wav, bell_loop.wav, air_release.wav, coupler.wav, brake_squeal_loop.wav, plus an optional pack.json.</div>
     <div id="packInfo"></div>
     <input type="file" id="folderInput" webkitdirectory multiple hidden>
@@ -56,7 +52,7 @@
     <h2><span class="step">2</span>Connect the decoder</h2>
     <div class="row">
       <button id="connect">Connect</button>
-      <span id="connState" class="note">Plug the decoder (or dev board) into USB, then click Connect and pick its port.</span>
+      <span id="connState" class="note">Plug the decoder into USB, then click Connect and pick its port.</span>
     </div>
   </section>
 

@@ -41,21 +41,15 @@ jobs:
         run: |
           mkdir -p dist
           python tools/soundpack.py build sounds/emd-diesel -o dist/emd-diesel-pcm.bin
-          python tools/soundpack.py build sounds/emd-diesel -o dist/emd-diesel-adpcm.bin --format adpcm
       - name: Make ready-to-flash images
         run: |
           B=.pio/build/esp32c3
           ESPTOOL=~/.platformio/packages/tool-esptoolpy/esptool.py
           BOOTAPP=~/.platformio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin
-          # firmware only (decoder board: sounds go to the W25Q128 over USB afterwards)
+          # complete image for address 0x0; sounds go to the W25Q128 over USB afterwards
           python $ESPTOOL --chip esp32c3 merge_bin -o dist/dcc-sound-decoder-firmware.bin \
             --flash_mode dio --flash_size 4MB \
             0x0 $B/bootloader.bin 0x8000 $B/partitions.bin 0xe000 $BOOTAPP 0x10000 $B/firmware.bin
-          # dev board without W25Q128: firmware + EMD sounds (ADPCM) in one file
-          python $ESPTOOL --chip esp32c3 merge_bin -o dist/devboard-firmware-with-emd-sounds.bin \
-            --flash_mode dio --flash_size 4MB \
-            0x0 $B/bootloader.bin 0x8000 $B/partitions.bin 0xe000 $BOOTAPP 0x10000 $B/firmware.bin \
-            0x1D0000 dist/emd-diesel-adpcm.bin
           cp tools/web/sound-uploader.html dist/ || true
           ls -l dist
       - uses: actions/upload-artifact@v4
@@ -77,8 +71,7 @@ jobs:
           make_latest: true
           body: |
             Ready-to-flash files for the HO DCC sound decoder (ESP32-C3). See the README for step-by-step flashing.
-            - dcc-sound-decoder-firmware.bin: decoder board, flash at 0x0, then load sounds with sound-uploader.html
-            - devboard-firmware-with-emd-sounds.bin: ESP32-C3 dev board without W25Q128, firmware + EMD sounds, flash at 0x0
-            - emd-diesel-pcm.bin / emd-diesel-adpcm.bin: sound packs for the uploader page
+            - dcc-sound-decoder-firmware.bin: the firmware, flash at 0x0, then load sounds with sound-uploader.html
+            - emd-diesel-pcm.bin: EMD diesel sound pack for the uploader page
             - sound-uploader.html: open in Chrome or Edge to load sounds over USB
           files: dist/*

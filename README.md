@@ -23,10 +23,9 @@ coupler and shutdown.
 1. [Flash the firmware](#1-flash-the-firmware)
 2. [Load the sounds](#2-load-the-sounds)
 3. [Use it](#3-use-it): function keys, CVs, sharing the address with LaisDCC
-4. [Try it on a breadboard](#4-try-it-on-a-breadboard) before the boards arrive
-5. [Make your own sound sets](#5-make-your-own-sound-sets)
-6. [How the firmware fits the hardware](#6-how-the-firmware-fits-the-hardware)
-7. [Building from source](#7-building-from-source) and [testing](#testing)
+4. [Make your own sound sets](#4-make-your-own-sound-sets)
+5. [How the firmware fits the hardware](#5-how-the-firmware-fits-the-hardware)
+6. [Building from source](#6-building-from-source) and [testing](#testing)
 
 ---
 
@@ -38,52 +37,40 @@ artifact of the newest [Actions](../../actions) run):
 | File | Use it for |
 |---|---|
 | `dcc-sound-decoder-firmware.bin` | The decoder board. Firmware only; the sounds go onto the W25Q128 in step 2. |
-| `devboard-firmware-with-emd-sounds.bin` | An ESP32-C3 dev board **without** a W25Q128. Firmware and the EMD sounds (compressed) in one file. |
-| `emd-diesel-pcm.bin` / `emd-diesel-adpcm.bin` | Ready sound packs for step 2. |
+| `emd-diesel-pcm.bin` | The EMD diesel sound pack for step 2. |
 | `sound-uploader.html` | The sound loading page for step 2. |
 
-Both firmware files are complete images: they are written at address **0x0**.
+The firmware file is a complete image: it is written at address **0x0**.
 
 ### Easiest: in the browser (Chrome or Edge), step by step
 
-**Which file?**
-
-| You are flashing | Download this file | Then |
-|---|---|---|
-| **Breadboard**: ESP32-C3 dev board + MAX98357A, no W25Q128 chip | `devboard-firmware-with-emd-sounds.bin` | Nothing else. The EMD sounds are already inside. |
-| **Breadboard with a W25Q128 module** wired to GPIO0/1/4/5 | `dcc-sound-decoder-firmware.bin` | Load `emd-diesel-pcm.bin` with the uploader page (step 2). |
-| **The decoder board** | `dcc-sound-decoder-firmware.bin` | Load `emd-diesel-pcm.bin` with the uploader page (step 2). |
+You need three files: `dcc-sound-decoder-firmware.bin` (the firmware), and for step 2 `sound-uploader.html` and `emd-diesel-pcm.bin` (the sounds).
 
 **A. Download**
 
 1. Open the [latest release](../../releases/latest) (sign in to GitHub first, the repo is private).
-2. Scroll down to **Assets** and click the file name from the table above. It saves to your Downloads folder.
-   Also download `sound-uploader.html` and `emd-diesel-pcm.bin` if you need step 2.
+2. Scroll down to **Assets** and click each of the three file names. They save to your Downloads folder.
 
 **B. Flash**
 
-1. Plug the dev board into the computer with a USB **data** cable (for the decoder board: wire its USB pads D+, D-, 5 V, GND to a USB cable).
+1. Wire the decoder's USB pads (D+, D-, 5 V, GND) to a USB **data** cable and plug it into the computer. The decoder can stay off the track for this.
 2. In Chrome or Edge open **https://espressif.github.io/esptool-js/**.
 3. Under *Program*, set **Baudrate** to `921600` and click **Connect**.
 4. A list of ports pops up. Pick the one called **USB JTAG/serial debug unit** (on Windows it shows a COM number, e.g. COM5) and click **Connect**. The log shows `Chip is ESP32-C3`.
-   - Port not in the list, or connecting fails? Unplug, **hold the BOOT button** (on the decoder board: short the BOOT pad TP11 to GND), plug back in, release BOOT, and click Connect again.
+   - Port not in the list, or connecting fails? Unplug, short the **BOOT pad (TP11) to GND** (tweezers or a wire), plug back in, remove the short, and click Connect again.
 5. In the **Flash Address** box replace the default `0x1000` with **`0x0`** (zero x zero). This matters: the file is a full image that starts at address 0.
-6. Click **Choose File** next to it and select the `.bin` you downloaded.
-7. Click **Program**. The progress goes to 100 % and the log ends with *Leaving...* (about 10 s for the firmware, about 40 s for the dev board file with sounds).
-8. Click **Disconnect**, then unplug and plug the board back in (or press its RESET / EN button).
+6. Click **Choose File** next to it and select `dcc-sound-decoder-firmware.bin`.
+7. Click **Program**. The progress goes to 100 % and the log ends with *Leaving...* (about 10 s).
+8. Click **Disconnect**, then unplug and plug the decoder back in.
 
-**C. Check it**
-
-Open `sound-uploader.html`, click **Connect**, pick the same port. The console prints the decoder status.
-On the dev board file it says `pack: ok 'EMD diesel', 21 sounds`. Type `f 8` and press Enter: the engine starts up.
-Type `s 60` to throttle up, `f 2` for the horn, `f 8` again to shut down.
+Now load the sounds (step 2).
 
 ### Other ways
 
 - **Espressif Flash Download Tool** (Windows): chip ESP32-C3, mode USB, one
   line with the `.bin` at `0x0`, SPI mode DIO, 40 MHz, then Start.
 - **esptool** (any OS): `esptool.py --chip esp32c3 write_flash 0x0 dcc-sound-decoder-firmware.bin`
-- **PlatformIO** (if you change the code): `pio run -t upload`, see section 7.
+- **PlatformIO** (if you change the code): `pio run -t upload`, see section 6.
 
 ## 2. Load the sounds
 
@@ -91,10 +78,8 @@ Type `s 60` to throttle up, `f 2` for the horn, `f 8` again to shut down.
    repo) in Chrome or Edge. It runs from your disk; nothing is uploaded to
    the internet.
 2. **Choose a ready pack** (`emd-diesel-pcm.bin` for the decoder board) or
-   **choose a folder of WAV files** (for example `sounds/emd-diesel`). For a
-   folder, pick *Full quality* for the decoder board or *Compressed* for a dev
-   board without a W25Q128.
-3. **Connect**, then **Upload sounds**. A full EMD set (3.5 MB) takes about a
+   **choose a folder of WAV files** (for example `sounds/emd-diesel`).
+3. **Connect** (pick the *USB JTAG/serial debug unit* port), then **Upload sounds**. A full EMD set (3.5 MB) takes about a
    minute. The decoder checks the data and answers *Done*.
 
 The page also has a console: type `status`, `f 8` (start the engine),
@@ -188,37 +173,7 @@ below that. CV156 = 160 caps the peak at 63 % of full scale (about 0.6 W),
 and the master volume of 128 keeps normal playback far below that. Raise it
 only with a bigger speaker.
 
-## 4. Try it on a breadboard
-
-Wire a dev board exactly like the decoder board, so the same firmware runs
-unchanged:
-
-| ESP32-C3 dev board | Goes to |
-|---|---|
-| GPIO6 | MAX98357A **DIN** |
-| GPIO7 | MAX98357A **BCLK** |
-| GPIO10 | MAX98357A **LRC** |
-| GPIO21 | MAX98357A **SD** (through 100 k, or leave SD unconnected) |
-| 5V / GND | MAX98357A **Vin** / **GND** |
-| GPIO3 | DCC signal (see below) |
-| GPIO0 / 1 / 4 / 5 | optional W25Q128 module: DO / CS / CLK / DI (3.3 V, GND; tie WP and HOLD to 3.3 V) |
-| GPIO20 | ACK, leave free on a breadboard |
-
-Speaker on the amp's + and - terminals. Many C3 "SuperMini" boards use GPIO8
-for an LED and GPIO9 for BOOT; neither is used here.
-
-- **Without any DCC**: use the console (web page or `pio device monitor`):
-  `f 8` starts the engine, `s 0` to `s 126` sets the speed, `f 2` horn,
-  `f 1` bell. Set `cv 3 40` and `cv 4 30` to hear slow, heavy notching.
-- **With your command station**: never connect a rail straight to the dev
-  board while it is on USB. Use an optocoupler: rail A through a 1 k
-  resistor to the anode of a 6N137 (or H11L1) LED, cathode to rail B, plus a
-  1N4148 across the LED in reverse. The output (pin 6) with a 4.7 k pull-up to
-  3.3 V goes to GPIO3. The decoder doesn't care that the signal is inverted.
-- **Without a W25Q128 module**: flash `devboard-firmware-with-emd-sounds.bin`,
-  or load a *Compressed* pack with the uploader page.
-
-## 5. Make your own sound sets
+## 4. Make your own sound sets
 
 A sound set is a folder of WAV files (16-bit, mono or stereo, any sample rate;
 22 050 Hz mono is what the EMD set uses) with these names. Any file can be
@@ -254,13 +209,13 @@ first sees the pack, for volumes or timings that suit that loco.
 Then load the folder with the uploader page. The 16 MB chip holds about 13 MB
 of sounds at full quality, over 3 times the EMD set.
 
-## 6. How the firmware fits the hardware
+## 5. How the firmware fits the hardware
 
 Checked against the board's KiCad netlist:
 
 | Part | Net / pin | What the firmware does |
 |---|---|---|
-| ESP32-C3FH4 | 4 MB in-package flash | Holds the firmware (one 1.75 MB app slot) plus a 2.1 MB `sounds` partition used only on dev boards without a W25Q128. |
+| ESP32-C3FH4 | 4 MB in-package flash | Holds the firmware (one 1.75 MB app slot). Sounds live on the W25Q128. |
 | Rail A, 33 k / 10 k divider, BAT54S clamp | GPIO3 | Interrupt on both edges; half-bit timing decoder that syncs on the preamble, so the polarity doesn't matter. Wide timing windows (35 to 77 us, 82 us+) and an 8 us spike filter for motor noise. |
 | W25Q128JVSIQ | GPIO0 DO, GPIO1 CS, GPIO4 CLK, GPIO5 DI | General purpose SPI at 20 MHz (it is not the boot flash). Detected by JEDEC ID at start. Sounds are streamed from it in 512-byte reads. |
 | MAX98357A, GAIN_SLOT open (9 dB) | GPIO7 BCLK, GPIO10 LRC, GPIO6 DIN | I2S at 22 050 Hz, 16-bit, same sample on both channels. Output limit CV protects small speakers. |
@@ -270,7 +225,7 @@ Checked against the board's KiCad netlist:
 | Stay-alive input (100 R charge, B5819W) | not wired to the MCU | No power-loss sensing, so CVs are written to flash in batches (1.5 s after the last change) to protect it, and at once on the programming track. |
 | BOOT (GPIO9, TP11), EN (TP12) | strapping | Only for forcing download mode. |
 
-## 7. Building from source
+## 6. Building from source
 
 Install [PlatformIO](https://platformio.org/) (the VS Code extension is the
 easiest), open this folder, then:
