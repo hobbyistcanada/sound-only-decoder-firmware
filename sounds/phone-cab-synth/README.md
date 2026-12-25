@@ -1,7 +1,7 @@
 # Phone cab synth sounds (extra sounds)
 
 Rendered from the Web Audio recipe of the phone cab mockup ("AI automation for train run" project), 2026-12-25.
-Extra to the approved EMD set: sounds/emd-diesel/final/ is unchanged.
+Extra to the EMD diesel set, which is unchanged.
 
 Format: WAV, mono, 16-bit, 22050 Hz, the decoder's format. Levels are the recipe's own (peak about 0.44 of full scale);
 the decoder's horn/bell volume CVs (152/153) set the loudness.
@@ -31,3 +31,5 @@ own crossfade and pitch glide. Brake: white noise -> band-pass biquad 4200 Hz, Q
 to 0.001 over the length.
 Re-render: python3 render_phone_cab.py <folder> (horn, bell) and python3 render_phone_cab_engine.py <folder>
 (engine, brake); both need numpy and scipy.
+
+Not part of the decoder release: these are spare files, the release sound pack is the EMD set.
