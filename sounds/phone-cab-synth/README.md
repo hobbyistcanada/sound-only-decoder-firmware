@@ -17,6 +17,11 @@ the decoder's horn/bell volume CVs (152/153) set the loudness.
 | idle_loop.wav, notch1_loop.wav ... notch8_loop.wav | 2.0 s seamless engine loops (added 2026-12-25) | saw 36+6n Hz, low-pass 170+48n Hz, pulse 6.5+1.5n Hz |
 | brake_apply.wav | 0.5 s air hiss, brake applied to full | band-pass 4200 Hz |
 | brake_release.wav | 0.9 s air hiss, brake fully released | band-pass 4200 Hz |
+| brake_squeal_loop.wav | 2.0 s seamless wheel squeal loop, at its loudest level (gain 2.2) | band-passes 2700 Hz Q 28 + 4100 Hz Q 35 |
+| emergency_brake.wav | 2.2 s air dump | same hiss recipe |
+| emergency_release.wav | 1.6 s hiss, release after an emergency | same hiss recipe |
+| startup.wav | 8.0 s: starter cranking 2.4 s, catch and flare, settles to the idle level | ends at idle_loop's level |
+| shutdown.wav | 8.9 s: 8 s wind-down, then a thump and a 0.8 s air hiss | |
 
 Recipe: five band-limited sawtooths (gain 0.2 each) -> horn gain -> low-pass biquad 2300 Hz, Q 0.6 dB.
 The recipe detunes each one up by a random 0 to 0.4 %; here each is rounded up to the next whole Hz (0.16 to 0.32 % up),
@@ -29,7 +34,14 @@ and the pulse both make whole cycles; the noise is a 2 s tile filtered in steady
 The cab's own glide between notches (frequency time constant 0.35 s, gain 0.15 s) is not baked in; the decoder does its
 own crossfade and pitch glide. Brake: white noise -> band-pass biquad 4200 Hz, Q 0.8 -> gain 0.28 falling exponentially
 to 0.001 over the length.
-Re-render: python3 render_phone_cab.py <folder> (horn, bell) and python3 render_phone_cab_engine.py <folder>
-(engine, brake); both need numpy and scipy.
+Start/shutdown use the idle chain driven by engine speed q (1 = idle): low-pass 170(0.45+0.55q) Hz, sawtooth
+36(0.3+0.7q) Hz, pulse max(1.2, 6.5q) Hz (each smoothed, 0.35 s), gain 0.15 min(1.3, 0.35+0.65q+c) (0.15 s; c = 0.2 while
+cranking). Start: q -> 0.38 (rate 4/s) for 2.4 s with the starter (sawtooth 210 Hz, low-pass 900 Hz, gain 0.05), then
+1.25 until 4.5 s, then 1 (rate 1.5/s); the file runs 8 s so it ends settled at idle. Shutdown: q = (1 - t/8)^0.8, then a
+thump (noise, band-pass 140 Hz Q 0.8, 0.7 falling to 0.001 over 0.35 s) plus a 0.8 s hiss. The wheel squeal is stored
+at full strength; the cab fades it with speed and brake pressure, which the decoder would do with its own fade.
+Control click and radio squelch are left out on purpose.
+Re-render (numpy + scipy): render_phone_cab.py (horn, bell), render_phone_cab_engine.py (engine loops, brake),
+render_phone_cab_more.py (squeal, emergency brake, start-up, shutdown), each with the output folder as argument.
 
 Not part of the decoder release: these are spare files, the release sound pack is the EMD set.
