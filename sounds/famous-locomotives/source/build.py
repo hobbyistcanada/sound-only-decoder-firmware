@@ -37,12 +37,13 @@ def save(pack,name,x):
 def tile(x,n): return np.tile(x,int(np.ceil(n/len(x))))[:n]
 # ---------- engines ----------
 ref_idle=rd(EMD+'/idle_loop.wav'); ref_n4=rd(EMD+'/notch4_loop.wav'); ref_n8=rd(EMD+'/notch8_loop.wav')
-def lope(y,rpm,depth,seed):
+GEVO_IDLE=[.05,.06,.15,0,0,.12,0,0,.15,0,0,.10,0,0,.06]   # three real ES44ACs idling (YouTube) pulse at 3.66 Hz steps = 439 rpm, strongest at every third one
+def lope(y,rpm,depth,seed,lines=(.16,.12,.13,.05,.05,.10,.10)):
     """Four-stroke chug: pulses at half crank speed and its multiples. Line strengths follow a real GE freight engine under load
     (Freesound 133728: 16, 12, 13, 5, 10, 10 % at 8.5 Hz steps). Whole cycles per loop, so the loop stays seamless."""
-    r=np.random.default_rng(seed); a=np.array([.16,.12,.13,.05,.05,.10,.10])*depth; ph=r.uniform(0,2*np.pi,len(a)); n=len(y); cyc=max(1,round(n/SR*rpm/120)); t=np.arange(n)/n*2*np.pi*cyc
+    r=np.random.default_rng(seed); a=np.array(lines)*depth; ph=r.uniform(0,2*np.pi,len(a)); n=len(y); cyc=max(1,round(n/SR*rpm/120)); t=np.arange(n)/n*2*np.pi*cyc
     m=1+sum(q*np.cos((k+1)*t+p) for k,(q,p) in enumerate(zip(a,ph))); return y*m/np.sqrt(np.mean(m**2))
-def engine(pack,rpm,anchors,crank,stop,chug=0,twin=0):
+def engine(pack,rpm,anchors,crank,stop,chug=0,twin=0,idle_lines=None):
     "anchors: (notch, take, speed ratio that puts the firing rate on the real engine's value)"
     A={}
     for n,t,r in anchors:
@@ -66,7 +67,8 @@ def engine(pack,rpm,anchors,crank,stop,chug=0,twin=0):
             if m==1: u=max(u,.10)
             a,b=at(lo,m),at(hi,m); n=min(len(a),len(b)); y=np.cos(u*np.pi/2)*a[:n]+np.sin(u*np.pi/2)*b[:n]
         X=S(.6); n=min(S(4.6),len(y)-X-10); y=xloop(y,n,X)
-        if chug: y=lope(y,rpm[m],chug*min(1,.45+.11*m),sum(map(ord,pack)))
+        if idle_lines and m<2: y=lope(y,rpm[m],1,sum(map(ord,pack)),idle_lines)
+        elif chug: y=lope(y,rpm[m],chug*min(1,.45+.11*m),sum(map(ord,pack)))
         L[m]=y/rms(y)*10**((-19+ m*6/8)/20)
     pk=max(np.quantile(np.abs(v),.9998) for v in L.values()); 
     k=min(1,.9/pk)
@@ -180,7 +182,7 @@ if __name__=='__main__':
         horn(P,[255,311,440]); save(P,'bell_loop',rd(EMD+'/bell_loop.wav')); shot(P,'air_release','f02',0,2.9); shot(P,'coupler','f08',.2,2.6,o=.5); squeal(P); man(P,'EMD SD40-2',r)
     P='diesel-modern/ge-es44ac'
     if go(P):
-        r=lin(440,1050); engine(P,r,[(0,'b03',1.02),(4,'g14',.918),(8,'b04',1.04)],('e09',2.0),('e15',3.0),chug=.9)
+        r=lin(440,1050); engine(P,r,[(0,'b03',1.02),(4,'g14',.918),(8,'b04',1.04)],('e09',2.0),('e15',3.0),chug=.9,idle_lines=GEVO_IDLE)
         horn(P,[311,370,466,523,622]); bell(P,'e05',.74,.88,.40,6,.35); shot(P,'air_release','f04',0,2.9); shot(P,'coupler','f06',.15,2.6,o=.5); squeal(P); man(P,'GE ES44AC',r)
     P='diesel-modern/emd-sd70ace'
     if go(P):
@@ -238,4 +240,4 @@ if __name__=='__main__':
     P='canadian-steam/cpr-selkirk-5935'
     if go(P): st(P,'CPR Selkirk 5935',['m05','i01'],['i03','m06'],63,45,'c12',CPR,('e06',.54,.66,1.05,2,.9),cr=.92)
     P='canadian-steam/cn-6060'
-    if go(P): st(P,'CN 6060',['i05','i07','m07'],['i04'],73,56,'c12',('l07',.85,.6,1.3,2.85,(),1.2,4.35),('e07',2.44,.84,.9,2,.85),('i19',1.6,9.0),('i13',.6,3.9),'i16')
+    if go(P): st(P,'CN 6060',['i05','i07','m07'],['i04'],73,56,'c12',('l07',1.084,.6,1.3,2.85,(),.95,4.35),('e07',2.44,.84,.9,2,.85),('i19',1.6,9.0),('i13',.6,3.9),'i16')

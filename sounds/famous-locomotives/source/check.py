@@ -1,7 +1,7 @@
 import sys,glob,os,json; sys.argv+=['']; from lib import *
 O=sys.argv[1]; EMD='/mnt/project-files/sounds/emd-diesel/final/'
 CYL={'emd-f7':16,'emd-sd40-2':16,'emd-sd70ace':16,'alco-rs3':6,'ge-es44ac':6,'amtrak-p42':8,'emd-gp9':16,'emd-gp38-2':16,'ge-dash9':8,'emd-e8':12,'mlw-fpa4':6,'gmd-gmd1':12}
-CH={'emd-f7':[277,330,392,440,554],'alco-rs3':[156],'emd-sd40-2':[255,311,440],'ge-es44ac':[311,370,466,523,622],'emd-sd70ace':[311,370,415,494,622],'amtrak-p42':[311,370,415,494,622],'up-big-boy-4014':[270,330,390],'co-greenbrier-614':[346,367,431,486],'emd-gp9':[277,330,440],'emd-gp38-2':[255,311,370,440,554],'ge-dash9':[311,370,494],'emd-e8':[277,330,392,466,554],'mlw-fpa4':[311,370,466],'gmd-gmd1':[330,392,440],'usra-mikado':[344,413,518,618],'cpr-374':[615],'cpr-royal-hudson-2860':[305,374,405,460,495],'cpr-selkirk-5935':[305,374,405,460,495],'cn-6060':[335,388,458,575]}
+CH={'emd-f7':[277,330,392,440,554],'alco-rs3':[156],'emd-sd40-2':[255,311,440],'ge-es44ac':[311,370,466,523,622],'emd-sd70ace':[311,370,415,494,622],'amtrak-p42':[311,370,415,494,622],'up-big-boy-4014':[270,330,390],'co-greenbrier-614':[346,367,431,486],'emd-gp9':[277,330,440],'emd-gp38-2':[255,311,370,440,554],'ge-dash9':[311,370,494],'emd-e8':[277,330,392,466,554],'mlw-fpa4':[311,370,466],'gmd-gmd1':[330,392,440],'usra-mikado':[344,413,518,618],'cpr-374':[615],'cpr-royal-hudson-2860':[305,374,405,460,495],'cpr-selkirk-5935':[305,374,405,460,495],'cn-6060':[427,494,590]}
 def near(x,f0,tol):
     f,p=signal.welch(x,SR,nperseg=32768,noverlap=16384); d=10*np.log10(p+1e-15); m=(f>f0*(1-tol))&(f<f0*(1+tol)); k=np.where(m)[0][np.argmax(d[m])]; loc=(f>f0*.75)&(f<f0*1.3); return f[k],d[k]-np.median(d[loc])
 def seam(x):
