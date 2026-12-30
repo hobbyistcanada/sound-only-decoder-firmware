@@ -271,3 +271,7 @@ builds the firmware on every push; the WAVs are in the run's artifacts.
 See `sounds/emd-diesel/README.md` and `SOURCES.md`. The real recordings are
 CC0 from Freesound; start-up, shutdown and brake squeal were generated on
 OpenArt.
+
+`sounds/famous-locomotives/` holds 19 packs made with ElevenLabs, 7 steam and 12
+diesel, including Canadian ones. See its `README.md` for the list, the checks and
+what was not verified.
