@@ -7,6 +7,7 @@
 #include <vector>
 #include "CvTable.h"
 #include "DccDecoder.h"
+#include "Upsampler.h"
 
 static int g_fail = 0, g_pass = 0;
 #define CHECK(c)                                                         \
@@ -227,7 +228,19 @@ static void test14Step() {
   CHECK(r.parser.state().speed == 126 && r.parser.state().fn(0));
 }
 
+static void testUpsampler() {
+  Upsampler2x up;
+  const int16_t a[2] = {100, 32767}, b[1] = {-32768};
+  int16_t o[8];
+  up.run(a, 2, o);
+  const int16_t want[8] = {50, 50, 100, 100, 16433, 16433, 32767, 32767};
+  for (int i = 0; i < 8; i++) CHECK(o[i] == want[i]);
+  up.run(b, 1, o);  // carries the last sample over from the previous block
+  CHECK(o[0] == 0 && o[1] == 0 && o[2] == -32768 && o[3] == -32768);
+}
+
 int main() {
+  testUpsampler();
   testBitLevel();
   testSpeedAndFunctions();
   testLongAddressAndPom();

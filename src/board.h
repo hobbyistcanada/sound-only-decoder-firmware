@@ -37,4 +37,5 @@ constexpr int PIN_FLASH_MOSI = 5;  // FLASH_DI
 constexpr uint32_t FLASH_SPI_HZ = 20000000;
 
 // Audio
-constexpr uint32_t AUDIO_RATE = 22050;
+constexpr uint32_t AUDIO_RATE = 22050;         // mixer and sound packs
+constexpr uint32_t I2S_RATE = AUDIO_RATE * 2;  // the MAX98357A does not support 22.05 kHz

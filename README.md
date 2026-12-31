@@ -218,7 +218,7 @@ Checked against the board's KiCad netlist:
 | ESP32-C3FH4 | 4 MB in-package flash | Holds the firmware (one 1.75 MB app slot). Sounds live on the W25Q128. |
 | Rail A, 33 k / 10 k divider, BAT54S clamp | GPIO3 | Interrupt on both edges; half-bit timing decoder that syncs on the preamble, so the polarity doesn't matter. Wide timing windows (35 to 77 us, 82 us+) and an 8 us spike filter for motor noise. |
 | W25Q128JVSIQ | GPIO0 DO, GPIO1 CS, GPIO4 CLK, GPIO5 DI | General purpose SPI at 20 MHz (it is not the boot flash). Detected by JEDEC ID at start. Sounds are streamed from it in 512-byte reads. |
-| MAX98357A, GAIN_SLOT open (9 dB) | GPIO7 BCLK, GPIO10 LRC, GPIO6 DIN | I2S at 22 050 Hz, 16-bit, same sample on both channels. Output limit CV protects small speakers. |
+| MAX98357A, GAIN_SLOT open (9 dB) | GPIO7 BCLK, GPIO10 LRC, GPIO6 DIN | I2S at 44 100 Hz (mixer output doubled, the amp does not support 22 050 Hz), 16-bit, same sample on both channels. Output limit CV protects small speakers. |
 | AMP_EN -> 100 k -> SD_MODE | GPIO21 | High = amp on (left-channel mode via the internal 100 k pull-down), low = shutdown. Off when nothing plays and on the programming track. |
 | 2N7002 + 2 x 330 R ACK load | GPIO20 | 6 ms pulse only (about 85 mA at 14 V). Low at boot via the 100 k gate pull-down. |
 | Native USB (22 R series) | GPIO18 / 19 | Flashing, console and sound upload, all over USB. |

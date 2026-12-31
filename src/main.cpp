@@ -14,6 +14,7 @@
 #include "Mixer.h"
 #include "SoundLogic.h"
 #include "SoundPack.h"
+#include "Upsampler.h"
 #include "board.h"
 #include "storage.h"
 
@@ -71,14 +72,15 @@ static void IRAM_ATTR dccEdge() {
 
 static void audioTask(void*) {
   static int16_t mono[Mixer::kBlock];
-  static int16_t stereo[Mixer::kBlock * 2];
+  static int16_t stereo[Mixer::kBlock * 4];  // 2x samples, 2 channels
+  static Upsampler2x up;
   for (;;) {
     if (audioPaused) {
       memset(mono, 0, sizeof(mono));
     } else {
       mixer.render(mono, Mixer::kBlock);
     }
-    for (int i = 0; i < Mixer::kBlock; i++) stereo[2 * i] = stereo[2 * i + 1] = mono[i];
+    up.run(mono, Mixer::kBlock, stereo);
     size_t written = 0;
     i2s_write(I2S_NUM_0, stereo, sizeof(stereo), &written, portMAX_DELAY);
   }
@@ -87,13 +89,13 @@ static void audioTask(void*) {
 static void startI2s() {
   i2s_config_t c = {};
   c.mode = i2s_mode_t(I2S_MODE_MASTER | I2S_MODE_TX);
-  c.sample_rate = AUDIO_RATE;
+  c.sample_rate = I2S_RATE;
   c.bits_per_sample = I2S_BITS_PER_SAMPLE_16BIT;
   c.channel_format = I2S_CHANNEL_FMT_RIGHT_LEFT;
   c.communication_format = I2S_COMM_FORMAT_STAND_I2S;
   c.intr_alloc_flags = 0;
   c.dma_buf_count = 6;
-  c.dma_buf_len = 256;  // 6 x 256 frames = 70 ms of buffer
+  c.dma_buf_len = 512;  // 6 x 512 frames = 70 ms of buffer
   c.use_apll = false;
   c.tx_desc_auto_clear = true;  // silence instead of a buzz if we fall behind
   i2s_driver_install(I2S_NUM_0, &c, 0, nullptr);
